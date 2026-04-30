@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Department } from '../../shared/interfaces/department.interface';
 import { InMemoryStore } from '../../store/in-memory.store';
 import { CreateDepartmentDto } from './dto/create-department.dto';
@@ -43,7 +43,19 @@ export class DepartmentsService {
   remove(id: string): void {
     this.findOne(id); // throws if not found
 
-    // ⚠️ BUG-07 is planted here — no employee check before deletion
+    // Check if any active employees are assigned to this department
+    const activeEmployeesInDept = this.store.employees.filter(
+      (emp) => emp.departmentId === id && emp.isActive,
+    );
+
+    if (activeEmployeesInDept.length > 0) {
+      throw new BadRequestException(
+        `Cannot delete department. ${activeEmployeesInDept.length} active employee(s) assigned. ` +
+        `Please reassign or deactivate them before deleting the department.`,
+      );
+    }
+
+    // Safe to delete - no active employees assigned
     this.store.departments = this.store.departments.filter((d) => d.id !== id);
   }
 }
